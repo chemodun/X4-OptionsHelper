@@ -21,6 +21,58 @@ Place the [b]options_helper/[/b] folder in your X4 extensions directory alongsid
 
 All libraries live in the [b]md.Options_Helper[/b] namespace. Widget-building libraries use [b]purpose="run_actions"[/b] (called with [b]<run_actions ref="...">[/b]) while layout and event-processing libraries use [b]purpose="include_actions"[/b] (called with [b]<include_actions ref="...">[/b]).
 
+[size=125][u]Menu cues[/u][/size]
+
+These cues stand in for the [b]md.Simple_Menu_API[/b] cues [b]Reloaded[/b], [b]Register_Options_Menu[/b], [b]Refresh_Menu[/b] and [b]Add_Submenu_Link[/b], so a mod that only builds an options page references [b]md.Options_Helper[/b] alone.
+
+[size=120][u][b]Reloaded[/b] - cue[/u][/size]
+
+Signalled on every game load and UI reload. Register the options menu in a cue that listens to it.
+
+[code=xml]
+<event_cue_signalled cue="md.Options_Helper.Reloaded" />
+[/code]
+
+[size=120][u][b]Register[/b] - cue[/u][/size]
+
+Registers an options menu in the Extension Options list. Signal it each time [b]Reloaded[/b] is signalled. The param table is passed on unchanged to [b]md.Simple_Menu_API.Register_Options_Menu[/b].
+[list]
+[*] [b]$id[/b] [i](required)[/i] - Unique string id of the menu
+[*] [b]$title[/b] [i](required)[/i] - Text or text DB reference shown in the menu list and as the page title
+[*] [b]$columns[/b] [i](required)[/i] - Number of columns of the page
+[*] [b]$onOpen[/b] [i](required)[/i] - Cue signalled to build the page
+[*] [b]$private[/b] [i](optional)[/i] - [b]1[/b] keeps the menu out of the Extension Options list, for a page opened by [b]Add_Submenu_Link[/b]
+[/list]
+[code=xml]
+<signal_cue_instantly cue="md.Options_Helper.Register"
+  param="table[
+    $id      = 'my_mod_options',
+    $columns = 12,
+    $title   = {1972092401, 1},
+    $onOpen  = My_Menu_Open,
+  ]" />
+[/code]
+
+[size=120][u][b]Refresh_Menu[/b] - cue[/u][/size]
+
+Rebuilds the open options page: clears it and signals its [b]$onOpen[/b] cue again. Use it from a handler whose change alters what the page shows.
+
+[code=xml]
+<signal_cue_instantly cue="md.Options_Helper.Refresh_Menu" />
+[/code]
+
+[size=120][u][b]Add_Submenu_Link[/b] - cue[/u][/size]
+
+Adds a row that opens another registered options menu, normally one registered with [b]$private = 1[/b]. The param table is passed on unchanged to [b]md.Simple_Menu_API.Add_Submenu_Link[/b].
+[list]
+[*] [b]$text[/b] [i](required)[/i] - Text or text DB reference shown in the row
+[*] [b]$id[/b] [i](required)[/i] - Id of the menu to open, as registered
+[/list]
+[code=xml]
+<signal_cue_instantly cue="md.Options_Helper.Add_Submenu_Link"
+  param="table[$text = {1972092401, 140}, $id = 'my_mod_sub_options']" />
+[/code]
+
 [size=125][u]Layout libraries[/u][/size]
 
 [size=120][u][b]Add_Empty_Row[/b] - [b]include_actions[/b][/u][/size]
@@ -37,12 +89,33 @@ Adds a centred section title row followed by an empty separator row.
 [list]
 [*] [b]title[/b] [i](required)[/i] - Text string or text DB reference [b]{page, id}[/b]
 [*] [b]columns[/b] [i](default: [b]12[/b])[/i] - Number of columns in the menu
+[*] [b]textColor[/b] [i](default: [b]null[/b])[/i] - Title color, a [b]Color[/b] name such as [b]'Color.text_inactive'[/b] (normal text color when [b]null[/b])
 [*] [b]mouseOverText[/b] [i](default: [b]''[/b])[/i] - Text or text DB reference shown on mouse over the title
 [/list]
 [code=xml]
 <run_actions ref="md.Options_Helper.Add_Title_Row">
   <param name="title" value="{1972092401, 100}" />
   <param name="columns" value="12" />
+</run_actions>
+[/code]
+
+[size=120][u][b]Add_Text_Row[/b] - [b]run_actions[/b][/u][/size]
+
+Adds a text cell: a note, a description, or a label for the widgets that follow on the same row. Automatically starts a new row when [b]col == 1[/b].
+[list]
+[*] [b]text[/b] [i](required)[/i] - Text string or text DB reference [b]{page, id}[/b]
+[*] [b]col[/b] [i](default: [b]1[/b])[/i] - Column for the text cell
+[*] [b]colSpan[/b] [i](default: [b]12[/b])[/i] - Column span for the text cell
+[*] [b]halign[/b] [i](default: [b]'left'[/b])[/i] - Horizontal alignment of the text
+[*] [b]wordwrap[/b] [i](default: [b]false[/b])[/i] - Whether a long text wraps over several lines
+[*] [b]selectable[/b] [i](default: [b]false[/b])[/i] - Whether the new row can take the selection; set [b]true[/b] when widgets follow on the row
+[*] [b]textColor[/b] [i](default: [b]null[/b])[/i] - Text color, a [b]Color[/b] name such as [b]'Color.text_inactive'[/b] (normal text color when [b]null[/b])
+[*] [b]mouseOverText[/b] [i](default: [b]''[/b])[/i] - Text or text DB reference shown on mouse over the text
+[/list]
+[code=xml]
+<run_actions ref="md.Options_Helper.Add_Text_Row">
+  <param name="text" value="{1972092401, 105}" />
+  <param name="wordwrap" value="true" />
 </run_actions>
 [/code]
 
@@ -56,6 +129,7 @@ Adds a checkbox widget with a text label to its right. Automatically starts a ne
 [*] [b]col[/b] [i](default: [b]1[/b])[/i] - Column for the checkbox widget
 [*] [b]textColSpan[/b] [i](default: [b]1[/b])[/i] - Column span for the label text cell
 [*] [b]text[/b] [i](default: [b]''[/b])[/i] - Label text or text DB reference
+[*] [b]textColor[/b] [i](default: [b]null[/b])[/i] - Label color, a [b]Color[/b] name such as [b]'Color.text_inactive'[/b] (normal text color when [b]null[/b])
 [*] [b]data[/b] [i](required)[/i] - Table holding the current value at key [b]$<id>[/b]
 [*] [b]active[/b] [i](default: [b]true[/b])[/i] - Whether the widget is interactive
 [*] [b]handle[/b] [i](default: [b]null[/b])[/i] - Cue to signal on click
@@ -87,6 +161,7 @@ Adds a label text cell followed by a dropdown widget on the same row. Automatica
 [*] [b]col[/b] [i](default: [b]1[/b])[/i] - Column for the label text cell
 [*] [b]textColSpan[/b] [i](default: [b]1[/b])[/i] - Column span for the label
 [*] [b]text[/b] [i](default: [b]''[/b])[/i] - Label text or text DB reference
+[*] [b]textColor[/b] [i](default: [b]null[/b])[/i] - Label color, a [b]Color[/b] name such as [b]'Color.text_inactive'[/b] (normal text color when [b]null[/b])
 [*] [b]dropdownColSpan[/b] [i](default: [b]1[/b])[/i] - Column span for the dropdown widget
 [*] [b]active[/b] [i](default: [b]true[/b])[/i] - Whether the widget is interactive
 [*] [b]handle[/b] [i](default: [b]null[/b])[/i] - Cue to signal on option confirm
@@ -112,10 +187,11 @@ Adds a label text cell followed by a dropdown widget on the same row. Automatica
 
 [size=120][u][b]Add_Slider[/b] - [b]run_actions[/b][/u][/size]
 
-Adds a non-selectable label row followed by a slider widget row. Always creates a two-row pair.
+Adds a label and a slider: a non-selectable label row above the slider row, or one shared row when [b]textColSpan[/b] is set.
 [list]
 [*] [b]id[/b] [i](required)[/i] - String identifier - used to build the widget id and the echo key [b]$<id>[/b]
 [*] [b]text[/b] [i](default: [b]''[/b])[/i] - Label text or text DB reference shown above the slider
+[*] [b]textColor[/b] [i](default: [b]null[/b])[/i] - Label color, a [b]Color[/b] name such as [b]'Color.text_inactive'[/b] (normal text color when [b]null[/b])
 [*] [b]colSpan[/b] [i](default: [b]1[/b])[/i] - Column span for the slider cell (and label when [b]textColSpan[/b] is not set)
 [*] [b]textColSpan[/b] [i](default: [b]null[/b])[/i] - Column span for the label text cell. When set, the label and slider share one row; when [b]null[/b], they occupy separate rows
 [*] [b]min[/b] [i](default: [b]0[/b])[/i] - Minimum slider value
@@ -154,6 +230,7 @@ Adds a label text cell followed by a button widget on the same row. Automaticall
 [*] [b]col[/b] [i](default: [b]1[/b])[/i] - Column for the label text cell
 [*] [b]textColSpan[/b] [i](default: [b]1[/b])[/i] - Column span for the label
 [*] [b]text[/b] [i](default: [b]''[/b])[/i] - Label text or text DB reference shown to the left of the button
+[*] [b]textColor[/b] [i](default: [b]null[/b])[/i] - Label color, a [b]Color[/b] name such as [b]'Color.text_inactive'[/b] (normal text color when [b]null[/b])
 [*] [b]buttonColSpan[/b] [i](default: [b]1[/b])[/i] - Column span for the button widget
 [*] [b]buttonText[/b] [i](default: [b]''[/b])[/i] - Text or text DB reference shown on the button face
 [*] [b]buttonAlign[/b] [i](default: [b]'center'[/b])[/i] - Horizontal alignment of the button text
@@ -186,6 +263,7 @@ Adds a label text cell followed by a text edit box on the same row. Automaticall
 [*] [b]col[/b] [i](default: [b]1[/b])[/i] - Column for the label text cell
 [*] [b]textColSpan[/b] [i](default: [b]1[/b])[/i] - Column span for the label
 [*] [b]text[/b] [i](default: [b]''[/b])[/i] - Label text or text DB reference shown to the left of the edit box
+[*] [b]textColor[/b] [i](default: [b]null[/b])[/i] - Label color, a [b]Color[/b] name such as [b]'Color.text_inactive'[/b] (normal text color when [b]null[/b])
 [*] [b]boxColSpan[/b] [i](default: [b]1[/b])[/i] - Column span for the edit box
 [*] [b]data[/b] [i](required)[/i] - Table holding the current string at key [b]$<id>[/b]
 [*] [b]defaultText[/b] [i](default: [b]''[/b])[/i] - Text shown while the box is empty
@@ -283,10 +361,10 @@ Reads [b]event.param.$echo.$valueId[/b] and [b]event.param.$text[/b], writes the
 <!-- Register your menu on API reload -->
 <cue name="Register_Menu" instantiate="true">
   <conditions>
-    <event_cue_signalled cue="md.Simple_Menu_API.Reloaded" />
+    <event_cue_signalled cue="md.Options_Helper.Reloaded" />
   </conditions>
   <actions>
-    <signal_cue_instantly cue="md.Simple_Menu_API.Register_Options_Menu"
+    <signal_cue_instantly cue="md.Options_Helper.Register"
       param="table[
         $id      = 'my_mod_options',
         $columns = 12,
@@ -364,6 +442,12 @@ Reads [b]event.param.$echo.$valueId[/b] and [b]event.param.$text[/b], writes the
 [/list]
 [size=130][u]Changelog[/u][/size]
 
+[size=125][u][1.40] - 2026-11-22[/u][/size]
+[list]
+[*] [b]Reloaded[/b], [b]Register[/b], [b]Refresh_Menu[/b], [b]Add_Submenu_Link[/b]: new cues to register, refresh and link options menus without referencing [b]md.Simple_Menu_API[/b].
+[*] [b]Add_Text_Row[/b]: new library that adds a text cell, as a note or as a label for the widgets on the same row.
+[*] [b]textColor[/b]: new optional text color parameter for [b]Add_Title_Row[/b], [b]Add_Checkbox[/b], [b]Add_Dropdown[/b], [b]Add_Slider[/b], [b]Add_Button[/b] and [b]Add_EditBox[/b].
+[/list]
 [size=125][u][1.32] - 2026-10-30[/u][/size]
 [list]
 [*] [b]Add_Slider[/b]: a saved value outside [b]min[/b]..[b]max[/b] no longer breaks the whole options page.
