@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<mdscript name="Options_Helper" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+<mdscript name="My_Mod_Options" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
   <cues>
     <!-- Register your menu on API reload -->
     <cue name="Register_Menu" instantiate="true">
       <conditions>
-        <event_cue_signalled cue="md.Simple_Menu_API.Reloaded" />
+        <event_cue_signalled cue="md.Options_Helper.Reloaded" />
       </conditions>
       <actions>
-        <signal_cue_instantly cue="md.Simple_Menu_API.Register_Options_Menu"
+        <signal_cue_instantly cue="md.Options_Helper.Register"
           param="table[
             $id      = 'my_mod_options',
             $columns = 12,

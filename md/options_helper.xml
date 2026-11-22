@@ -13,9 +13,97 @@
   Echo pattern (checkbox / dropdown / slider):
     The handler cue receives event.param with:
       event.param.$echo.$valueId  - the table key (e.g. '$mySetting') to read/write on the data table
+
+  The Reloaded, Register, Refresh_Menu and Add_Submenu_Link cues stand in for md.Simple_Menu_API Reloaded,
+  Register_Options_Menu, Refresh_Menu and Add_Submenu_Link, so a mod that only builds an options page
+  references md.Options_Helper alone.
 -->
 <mdscript name="Options_Helper" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
   <cues>
+
+    <cue name="On_Simple_Menu_Reloaded" instantiate="true">
+      <conditions>
+        <event_cue_signalled cue="md.Simple_Menu_API.Reloaded" />
+      </conditions>
+      <actions>
+        <signal_cue_instantly cue="Reloaded" />
+      </actions>
+    </cue>
+
+    <!--
+      Signalled on every game load and UI reload. Register the options menu in a cue that listens to it.
+
+      Listen:
+        <event_cue_signalled cue="md.Options_Helper.Reloaded" />
+    -->
+    <cue name="Reloaded" instantiate="true">
+      <conditions>
+        <event_cue_signalled />
+      </conditions>
+    </cue>
+
+    <!--
+      Register an options menu, shown under Extension Options. Signal it each time Reloaded is signalled.
+
+      Param: the table md.Simple_Menu_API.Register_Options_Menu takes, passed on unchanged:
+        $id      - unique string id of the menu
+        $title   - text or text DB reference shown in the menu list and as the page title
+        $columns - number of columns of the page
+        $onOpen  - cue signalled to build the page
+        $private - optional, 1 keeps the menu out of the Extension Options list (a page opened by Add_Submenu_Link)
+
+      Call:
+        <signal_cue_instantly cue="md.Options_Helper.Register"
+          param="table[
+            $id      = 'my_mod_options',
+            $columns = 12,
+            $title   = {page, id},
+            $onOpen  = My_Menu_Open,
+          ]" />
+    -->
+    <cue name="Register" instantiate="true">
+      <conditions>
+        <event_cue_signalled />
+      </conditions>
+      <actions>
+        <signal_cue_instantly cue="md.Simple_Menu_API.Register_Options_Menu" param="event.param" />
+      </actions>
+    </cue>
+
+    <!--
+      Rebuild the open options page: clears it and signals its $onOpen cue again.
+
+      Call:
+        <signal_cue_instantly cue="md.Options_Helper.Refresh_Menu" />
+    -->
+    <cue name="Refresh_Menu" instantiate="true">
+      <conditions>
+        <event_cue_signalled />
+      </conditions>
+      <actions>
+        <signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu" param="event.param" />
+      </actions>
+    </cue>
+
+    <!--
+      Add a row that opens another registered options menu (normally one registered with $private = 1).
+
+      Param: the table md.Simple_Menu_API.Add_Submenu_Link takes, passed on unchanged:
+        $text - text or text DB reference shown in the row
+        $id   - id of the menu to open, as registered
+
+      Call:
+        <signal_cue_instantly cue="md.Options_Helper.Add_Submenu_Link"
+          param="table[$text = {page, id}, $id = 'my_mod_sub_options']" />
+    -->
+    <cue name="Add_Submenu_Link" instantiate="true">
+      <conditions>
+        <event_cue_signalled />
+      </conditions>
+      <actions>
+        <signal_cue_instantly cue="md.Simple_Menu_API.Add_Submenu_Link" param="event.param" />
+      </actions>
+    </cue>
 
     <!--
       Add a visual separator (empty row) to the current options menu.
@@ -42,6 +130,7 @@
       Params:
         title    - text or text DB reference to display as the section title
         columns  - number of columns in the menu (default 12)
+        textColor - title color, a Color name such as 'Color.text_inactive' (default null = normal text color)
         mouseOverText - text or text DB reference shown on mouse over the title (default '')
 
       Call:
@@ -50,10 +139,11 @@
           <param name="columns" value="12" />
         </run_actions>
     -->
-    <library name="Add_Title_Row" purpose="run_actions" version="2">
+    <library name="Add_Title_Row" purpose="run_actions" version="3">
       <params>
         <param name="title" />
         <param name="columns" default="12" />
+        <param name="textColor" default="null" />
         <param name="mouseOverText" default="''" />
       </params>
       <actions>
@@ -66,9 +156,65 @@
             $titleColor = 'Color.text_normal',
             $halign = 'center',
             $text = $title,
+            $color = @$textColor,
             $mouseOverText = @$mouseOverText,
           ]" />
         <include_actions ref="md.Options_Helper.Add_Empty_Row" />
+      </actions>
+    </library>
+
+    <!--
+      Add a text cell: a note, a description or a label for the widgets that follow on the same row.
+      Automatically starts a new row when col == 1.
+
+      Params:
+        text          - text or text DB reference to display
+        col           - column for the text cell (default 1)
+        colSpan       - column span for the text cell (default 12)
+        halign        - horizontal alignment of the text (default 'left')
+        wordwrap      - bool, wrap a long text over several lines (default false)
+        selectable    - bool, whether the new row can take the selection; set true when widgets follow on the row (default false)
+        textColor     - text color, a Color name such as 'Color.text_inactive' (default null = normal text color)
+        mouseOverText - text or text DB reference shown on mouse over the text (default '')
+
+      Call:
+        <run_actions ref="md.Options_Helper.Add_Text_Row">
+          <param name="text" value="{page, id}" />
+          <param name="wordwrap" value="true" />
+        </run_actions>
+    -->
+    <library name="Add_Text_Row" purpose="run_actions">
+      <params>
+        <param name="text" />
+        <param name="col" default="1" />
+        <param name="colSpan" default="12" />
+        <param name="halign" default="'left'" />
+        <param name="wordwrap" default="false" />
+        <param name="selectable" default="false" />
+        <param name="textColor" default="null" />
+        <param name="mouseOverText" default="''" />
+      </params>
+      <actions>
+        <do_if value="@$text != null and $col? and $colSpan?">
+          <do_if value="@$col == 1">
+            <do_if value="@$selectable">
+              <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" />
+            </do_if>
+            <do_else>
+              <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]" />
+            </do_else>
+          </do_if>
+          <signal_cue_instantly cue="md.Simple_Menu_API.Make_Text"
+            param="table[
+              $col = @$col,
+              $colSpan = @$colSpan,
+              $halign = @$halign,
+              $wordwrap = @$wordwrap == true,
+              $text = @$text,
+              $color = @$textColor,
+              $mouseOverText = @$mouseOverText,
+            ]" />
+        </do_if>
       </actions>
     </library>
 
@@ -81,6 +227,7 @@
         col          - column for the checkbox widget (default 1)
         textColSpan  - column span for the label text cell (default 1)
         text         - label text or text DB reference shown to the right of the checkbox
+        textColor    - label color, a Color name such as 'Color.text_inactive' (default null = normal text color)
         data         - table holding the current boolean/int value at key '$<id>'
         active       - bool, whether the widget is interactive (default true)
         handle       - cue to signal on checkbox click; echo contains $valueId
@@ -100,12 +247,13 @@
           <param name="handle" value="My_Handle_Cue" />
         </run_actions>
     -->
-    <library name="Add_Checkbox" purpose="run_actions" version="2">
+    <library name="Add_Checkbox" purpose="run_actions" version="3">
       <params>
         <param name="id" />
         <param name="col" default="1" />
         <param name="textColSpan" default="1" />
         <param name="text" default="''" />
+        <param name="textColor" default="null" />
         <param name="data" />
         <param name="active" default="true" />
         <param name="handle" default="null" />
@@ -139,6 +287,7 @@
               $colSpan = @$textColSpan,
               $halign = 'left',
               $text = @$text,
+              $color = @$textColor,
               $mouseOverText = @$mouseOverText,
             ]" />
         </do_if>
@@ -156,6 +305,7 @@
         col             - column for the label text cell (default 1)
         textColSpan     - column span for the label (default 1)
         text            - label text or text DB reference shown to the left of the dropdown
+        textColor       - label color, a Color name such as 'Color.text_inactive' (default null = normal text color)
         dropdownColSpan - column span for the dropdown widget (default 1)
         active          - bool, whether the widget is interactive (default true)
         handle          - cue to signal on option confirm; echo contains $valueId
@@ -178,7 +328,7 @@
           <param name="handle" value="My_Handle_Cue" />
         </run_actions>
     -->
-    <library name="Add_Dropdown" purpose="run_actions" version="2">
+    <library name="Add_Dropdown" purpose="run_actions" version="3">
       <params>
         <param name="id" />
         <param name="options" />
@@ -186,6 +336,7 @@
         <param name="col" default="1" />
         <param name="textColSpan" default="1" />
         <param name="text" default="''" />
+        <param name="textColor" default="null" />
         <param name="dropdownColSpan" default="1" />
         <param name="active" default="true" />
         <param name="handle" default="null" />
@@ -203,6 +354,7 @@
               $colSpan = @$textColSpan,
               $halign = 'left',
               $text = @$text,
+              $color = @$textColor,
               $mouseOverText = @$mouseOverText,
             ]" />
           <signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown"
@@ -230,6 +382,7 @@
       Params:
         id       - string identifier; used to build the widget id and the echo $valueId ('$<id>')
         text     - label text or text DB reference shown in the row above the slider
+        textColor - label color, a Color name such as 'Color.text_inactive' (default null = normal text color)
         min      - minimum slider value (default 0)
         max      - maximum slider value (default 100)
         step     - step increment between slider positions (default 1)
@@ -258,10 +411,11 @@
           <param name="handle" value="My_Handle_Cue" />
         </run_actions>
     -->
-    <library name="Add_Slider" purpose="run_actions" version="4">
+    <library name="Add_Slider" purpose="run_actions" version="5">
       <params>
         <param name="id" />
         <param name="text" default="''" />
+        <param name="textColor" default="null" />
         <param name="colSpan" default="1" />
         <param name="textColSpan" default="null" />
         <param name="min" default="0" />
@@ -298,6 +452,7 @@
               $colSpan = if @$textColSpan != null then @$textColSpan else @$colSpan,
               $halign = 'left',
               $text = @$text,
+              $color = @$textColor,
               $mouseOverText = @$mouseOverText,
             ]" />
           <do_if value="@$textColSpan == null">
@@ -325,34 +480,29 @@
     </library>
 
     <!--
-      Add a label text cell followed by a dropdown widget on the same row.
+      Add a label text cell followed by a button widget on the same row.
       Automatically starts a new row when col == 1.
 
       Params:
         id              - string identifier; used to build the widget id and the echo $valueId ('$<id>')
-        options         - list of table[$text = ..., $value = ...] option entries
-        currentIndex    - 1-based index of the initially selected option (default 1)
         col             - column for the label text cell (default 1)
         textColSpan     - column span for the label (default 1)
         text            - label text or text DB reference shown to the left of the button
+        textColor       - label color, a Color name such as 'Color.text_inactive' (default null = normal text color)
         buttonColSpan   - column span for the button widget (default 1)
         buttonText      - text or text DB reference shown on the button (default '')
         buttonAlign     - horizontal alignment of the button text (default 'center')
-        buttonColor     - color of the button (default null)
+        buttonColor     - color of the button text (default null)
         active          - bool, whether the widget is interactive (default true)
-        handle          - cue to signal on option confirm; echo contains $valueId
+        handle          - cue to signal on button click; echo contains $valueId
         mouseOverText   - text or text DB reference shown on mouse over the label and the button (default '')
 
       Handler echo fields:
         event.param.$echo.$valueId  - table key string (e.g. '$myOption')
-        event.param.$option         - the selected option subtable
-        event.param.$option.$value  - the value of the selected option
 
       Call:
         <run_actions ref="md.Options_Helper.Add_Button">
           <param name="id" value="'myOption'" />
-          <param name="options" value="$myOptions" />
-          <param name="currentIndex" value="$currentIndex" />
           <param name="col" value="1" />
           <param name="textColSpan" value="7" />
           <param name="text" value="{page, id}" />
@@ -362,12 +512,13 @@
           <param name="handle" value="My_Handle_Cue" />
         </run_actions>
     -->
-    <library name="Add_Button" purpose="run_actions" version="2">
+    <library name="Add_Button" purpose="run_actions" version="3">
       <params>
         <param name="id" />
         <param name="col" default="1" />
         <param name="textColSpan" default="1" />
         <param name="text" default="''" />
+        <param name="textColor" default="null" />
         <param name="buttonColSpan" default="1" />
         <param name="buttonText" default="''" />
         <param name="buttonAlign" default="'center'" />
@@ -388,6 +539,7 @@
               $colSpan = @$textColSpan,
               $halign = 'left',
               $text = @$text,
+              $color = @$textColor,
               $mouseOverText = @$mouseOverText,
             ]" />
           <signal_cue_instantly cue="md.Simple_Menu_API.Make_Button"
@@ -420,6 +572,7 @@
         col          - column for the label text cell (default 1)
         textColSpan  - column span for the label (default 1)
         text         - label text or text DB reference shown to the left of the edit box
+        textColor    - label color, a Color name such as 'Color.text_inactive' (default null = normal text color)
         boxColSpan   - column span for the edit box (default 1)
         data         - table holding the current string at key '$<id>'
         defaultText  - text shown while the box is empty (default '')
@@ -445,12 +598,13 @@
           <param name="handle" value="My_Handle_Cue" />
         </run_actions>
     -->
-    <library name="Add_EditBox" purpose="run_actions" version="2">
+    <library name="Add_EditBox" purpose="run_actions" version="3">
       <params>
         <param name="id" />
         <param name="col" default="1" />
         <param name="textColSpan" default="1" />
         <param name="text" default="''" />
+        <param name="textColor" default="null" />
         <param name="boxColSpan" default="1" />
         <param name="data" />
         <param name="defaultText" default="''" />
@@ -471,6 +625,7 @@
               $colSpan = @$textColSpan,
               $halign = 'left',
               $text = @$text,
+              $color = @$textColor,
               $mouseOverText = @$mouseOverText,
             ]" />
           <signal_cue_instantly cue="md.Simple_Menu_API.Make_EditBox"
