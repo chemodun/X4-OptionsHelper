@@ -3,13 +3,13 @@
   id="ws_3715253556"
   name="Options Helper"
   author="Chem O`Dun"
-  version="140"
-  date="2026-11-22"
+  version="150"
+  date="2026-12-24"
   save="false"
   sync="false"
   enabled="1"
   lastupdate="1795360631"
-  description="Helper library for building SirNukes Simple_Menu_API options menus. Provides reusable MD libraries for checkboxes, dropdowns, sliders, buttons, edit boxes, text rows and section title rows, and cues to register the menu.">
+  description="Helper library for building the options pages of mods, shown under Extension Options. Provides reusable MD libraries for checkboxes, dropdowns, sliders, buttons, edit boxes, text rows and section title rows, and cues to register the menu. Works with or without SirNukes Mod Support APIs.">
   <dependency version="800"></dependency>
-  <dependency id="ws_2042901274" optional="false" name="SirNukes Mod Support APIs" version="195"></dependency>
+  <dependency id="ws_2042901274" optional="true" name="SirNukes Mod Support APIs" version="195"></dependency>
 </content>

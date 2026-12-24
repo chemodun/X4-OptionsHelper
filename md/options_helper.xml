@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Options Helper - reusable MD libraries for building SirNukes Simple_Menu_API options menus.
+  Options Helper - reusable MD libraries for building the options pages of mods, shown under Extension Options.
 
   All widget libraries use purpose="run_actions" and are called cross-script with:
     <run_actions ref="md.Options_Helper.LibraryName">
@@ -14,16 +14,45 @@
     The handler cue receives event.param with:
       event.param.$echo.$valueId  - the table key (e.g. '$mySetting') to read/write on the data table
 
-  The Reloaded, Register, Refresh_Menu and Add_Submenu_Link cues stand in for md.Simple_Menu_API Reloaded,
-  Register_Options_Menu, Refresh_Menu and Add_Submenu_Link, so a mod that only builds an options page
-  references md.Options_Helper alone.
+  With SirNukes Mod Support APIs installed the pages go to its Simple_Menu_API; without it ui/options_helper.lua
+  draws them. A mod that only builds an options page references md.Options_Helper alone and needs no other API.
 -->
 <mdscript name="Options_Helper" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
   <cues>
 
-    <cue name="On_Simple_Menu_Reloaded" instantiate="true">
+    <!-- $pages: registered pages by '$' + id; $build: items of the page being built; $items, $serial: the page on screen -->
+    <cue name="Globals">
+      <actions>
+        <set_value name="$pages" exact="table[]" />
+        <set_value name="$items" exact="[]" />
+        <set_value name="$serial" exact="0" />
+      </actions>
+    </cue>
+
+    <cue name="On_Lua_Ready" instantiate="true">
       <conditions>
-        <event_cue_signalled cue="md.Simple_Menu_API.Reloaded" />
+        <event_ui_triggered screen="'Options_Helper'" control="'ready'" />
+        <check_value value="@md.Simple_Menu_API.Send_Command == null" />
+      </conditions>
+      <actions>
+        <set_value name="md.Options_Helper.Globals.$pages" exact="table[]" />
+        <signal_cue_instantly cue="Reloaded" />
+      </actions>
+    </cue>
+
+    <!-- Simple_Menu_API clears its registry on this event, so Reloaded has to come after it: one round trip through Lua -->
+    <cue name="On_Simple_Menu_Ready" instantiate="true">
+      <conditions>
+        <event_ui_triggered screen="'Simple_Menu'" control="'reloaded'" />
+      </conditions>
+      <actions>
+        <raise_lua_event name="'OptionsHelper.Relay'" />
+      </actions>
+    </cue>
+
+    <cue name="On_Simple_Menu_Relayed" instantiate="true">
+      <conditions>
+        <event_ui_triggered screen="'Options_Helper'" control="'relayed'" />
       </conditions>
       <actions>
         <signal_cue_instantly cue="Reloaded" />
@@ -45,7 +74,7 @@
     <!--
       Register an options menu, shown under Extension Options. Signal it each time Reloaded is signalled.
 
-      Param: the table md.Simple_Menu_API.Register_Options_Menu takes, passed on unchanged:
+      Param: a table, the same as md.Simple_Menu_API.Register_Options_Menu takes:
         $id      - unique string id of the menu
         $title   - text or text DB reference shown in the menu list and as the page title
         $columns - number of columns of the page
@@ -66,7 +95,16 @@
         <event_cue_signalled />
       </conditions>
       <actions>
-        <signal_cue_instantly cue="md.Simple_Menu_API.Register_Options_Menu" param="event.param" />
+        <do_if value="@md.Simple_Menu_API.Send_Command != null">
+          <signal_cue_instantly cue="md.Simple_Menu_API.Register_Options_Menu" param="event.param" />
+        </do_if>
+        <do_elseif value="@event.param.$id != null and @event.param.$onOpen != null">
+          <set_value name="md.Options_Helper.Globals.$pages.{'$' + event.param.$id}" exact="event.param.clone" />
+          <raise_lua_event name="'OptionsHelper.Registered'" param="event.param.$id" />
+          <do_if value="not @event.param.$private">
+            <raise_lua_event name="'OptionsHelper.Listed'" />
+          </do_if>
+        </do_elseif>
       </actions>
     </cue>
 
@@ -81,14 +119,19 @@
         <event_cue_signalled />
       </conditions>
       <actions>
-        <signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu" param="event.param" />
+        <do_if value="@md.Simple_Menu_API.Send_Command != null">
+          <signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu" param="event.param" />
+        </do_if>
+        <do_else>
+          <raise_lua_event name="'OptionsHelper.Refresh'" />
+        </do_else>
       </actions>
     </cue>
 
     <!--
       Add a row that opens another registered options menu (normally one registered with $private = 1).
 
-      Param: the table md.Simple_Menu_API.Add_Submenu_Link takes, passed on unchanged:
+      Param: a table, the same as md.Simple_Menu_API.Add_Submenu_Link takes:
         $text - text or text DB reference shown in the row
         $id   - id of the menu to open, as registered
 
@@ -101,7 +144,90 @@
         <event_cue_signalled />
       </conditions>
       <actions>
-        <signal_cue_instantly cue="md.Simple_Menu_API.Add_Submenu_Link" param="event.param" />
+        <set_value name="$item" exact="event.param.clone" />
+        <set_value name="$item.$command" exact="'Add_Submenu_Link'" />
+        <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="$item" />
+      </actions>
+    </cue>
+
+    <!--
+      Internal: every library sends its rows and widgets here as a Simple_Menu_API command table ($command, $type, ...).
+    -->
+    <cue name="Add_Item" instantiate="true">
+      <conditions>
+        <event_cue_signalled />
+      </conditions>
+      <actions>
+        <do_if value="@md.Simple_Menu_API.Send_Command != null">
+          <signal_cue_instantly cue="md.Simple_Menu_API.Send_Command" param="event.param" />
+        </do_if>
+        <do_elseif value="md.Options_Helper.Globals.$build?">
+          <append_to_list name="md.Options_Helper.Globals.$build" exact="event.param" />
+        </do_elseif>
+        <do_else>
+          <debug_text text="'Options_Helper: %s ignored, no options page is being built'.[@event.param.$command]" chance="100" />
+        </do_else>
+      </actions>
+    </cue>
+
+    <!-- Lua asks for a page: run its $onOpen cue and hand everything it added to Lua in one table -->
+    <cue name="On_Open" instantiate="true">
+      <conditions>
+        <event_ui_triggered screen="'Options_Helper'" control="'open'" />
+      </conditions>
+      <actions>
+        <set_value name="$build" exact="[]" />
+        <do_if value="event.param3 == 'options_helper_list'">
+          <set_value name="$page" exact="table[$title = {1972092458, 100}, $columns = 2]" />
+          <do_for_each name="$key" valuename="$entry" in="md.Options_Helper.Globals.$pages">
+            <do_if value="not @$entry.$private and (not $entry.$enabled? or $entry.$enabled)">
+              <append_to_list name="$build" exact="table[$command = 'Add_Submenu_Link', $id = $entry.$id, $text = @$entry.$title]" />
+            </do_if>
+          </do_for_each>
+        </do_if>
+        <do_else>
+          <set_value name="$page" exact="@md.Options_Helper.Globals.$pages.{'$' + event.param3}" />
+          <do_if value="@$page.$onOpen.exists">
+            <set_value name="md.Options_Helper.Globals.$build" exact="$build" />
+            <signal_cue_instantly cue="$page.$onOpen" param="table[$id = $page.$id, $echo = @$page.$echo, $columns = @$page.$columns]" />
+            <set_value name="$build" exact="md.Options_Helper.Globals.$build" />
+            <remove_value name="md.Options_Helper.Globals.$build" />
+          </do_if>
+        </do_else>
+        <do_if value="@$page != null">
+          <set_value name="md.Options_Helper.Globals.$items" exact="$build" />
+          <set_value name="md.Options_Helper.Globals.$serial" operation="add" />
+          <set_value name="player.entity.$OptionsHelperPage"
+            exact="table[
+              $id      = event.param3,
+              $serial  = md.Options_Helper.Globals.$serial,
+              $title   = @$page.$title,
+              $columns = @$page.$columns,
+              $items   = $build,
+            ]" />
+          <raise_lua_event name="'OptionsHelper.Page'" />
+        </do_if>
+      </actions>
+    </cue>
+
+    <!-- A widget was used: signal its handler with the same param fields as Simple_Menu_API -->
+    <cue name="On_Widget_Event" instantiate="true">
+      <conditions>
+        <event_ui_triggered screen="'Options_Helper'" control="'event'" />
+        <check_value value="event.param3.$serial == md.Options_Helper.Globals.$serial" />
+      </conditions>
+      <actions>
+        <set_value name="$response" exact="event.param3" />
+        <set_value name="$item" exact="@md.Options_Helper.Globals.$items.{$response.$item}" />
+        <set_value name="$handle" exact="@$item.{'$' + $response.$event}" />
+        <do_if value="@$handle.exists">
+          <set_value name="$response.$id" exact="@$item.$id" />
+          <set_value name="$response.$echo" exact="@$item.$echo" />
+          <do_if value="$item.$type == 'dropdown'">
+            <set_value name="$response.$option" exact="$item.$options.{$response.$option_index}" />
+          </do_if>
+          <signal_cue_instantly cue="$handle" param="$response" />
+        </do_if>
       </actions>
     </cue>
 
@@ -113,9 +239,11 @@
     -->
     <library name="Add_Empty_Row" purpose="include_actions">
       <actions>
-        <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]" />
-        <signal_cue_instantly cue="md.Simple_Menu_API.Make_Text"
+        <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row', $selectable = false]" />
+        <signal_cue_instantly cue="md.Options_Helper.Add_Item"
           param="table[
+            $command = 'Make_Widget',
+            $type = 'text',
             $col = 1,
             $colSpan = 12,
             $height = 'Helper.borderSize',
@@ -139,7 +267,7 @@
           <param name="columns" value="12" />
         </run_actions>
     -->
-    <library name="Add_Title_Row" purpose="run_actions" version="3">
+    <library name="Add_Title_Row" purpose="run_actions" version="4">
       <params>
         <param name="title" />
         <param name="columns" default="12" />
@@ -147,9 +275,11 @@
         <param name="mouseOverText" default="''" />
       </params>
       <actions>
-        <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]" />
-        <signal_cue_instantly cue="md.Simple_Menu_API.Make_Text"
+        <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row', $selectable = false]" />
+        <signal_cue_instantly cue="md.Options_Helper.Add_Item"
           param="table[
+            $command = 'Make_Widget',
+            $type = 'text',
             $col = 1,
             $colSpan = $columns,
             $fontsize = 'Helper.titleFontSize',
@@ -183,7 +313,7 @@
           <param name="wordwrap" value="true" />
         </run_actions>
     -->
-    <library name="Add_Text_Row" purpose="run_actions">
+    <library name="Add_Text_Row" purpose="run_actions" version="2">
       <params>
         <param name="text" />
         <param name="col" default="1" />
@@ -198,14 +328,16 @@
         <do_if value="@$text != null and $col? and $colSpan?">
           <do_if value="@$col == 1">
             <do_if value="@$selectable">
-              <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" />
+              <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row']" />
             </do_if>
             <do_else>
-              <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]" />
+              <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row', $selectable = false]" />
             </do_else>
           </do_if>
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_Text"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'text',
               $col = @$col,
               $colSpan = @$colSpan,
               $halign = @$halign,
@@ -247,7 +379,7 @@
           <param name="handle" value="My_Handle_Cue" />
         </run_actions>
     -->
-    <library name="Add_Checkbox" purpose="run_actions" version="3">
+    <library name="Add_Checkbox" purpose="run_actions" version="4">
       <params>
         <param name="id" />
         <param name="col" default="1" />
@@ -262,11 +394,13 @@
       <actions>
         <do_if value="@$id != null and $col? and $textColSpan? and @$text != null and @$data != null">
           <do_if value="@$col == 1">
-            <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" />
+            <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row']" />
           </do_if>
           <set_value name="$valueId" exact="'$%s' . [@$id]" />
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_CheckBox"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'checkbox',
               $id = 'Options_Helper_Checkbox_%s' . [@$id],
               $checked = @$data.{@$valueId} == true or @$data.{@$valueId} == 1,
               $col = @$col,
@@ -281,8 +415,10 @@
                 $valueId = @$valueId
               ],
             ]" />
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_Text"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'text',
               $col = @$col + 1,
               $colSpan = @$textColSpan,
               $halign = 'left',
@@ -328,7 +464,7 @@
           <param name="handle" value="My_Handle_Cue" />
         </run_actions>
     -->
-    <library name="Add_Dropdown" purpose="run_actions" version="3">
+    <library name="Add_Dropdown" purpose="run_actions" version="4">
       <params>
         <param name="id" />
         <param name="options" />
@@ -346,10 +482,12 @@
         <do_if value="@$id != null and @$options != null and $currentIndex? and $col? and $textColSpan? and @$text != null and $dropdownColSpan?">
           <set_value name="$valueId" exact="'$%s' . [@$id]" />
           <do_if value="@$col == 1">
-            <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" />
+            <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row']" />
           </do_if>
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_Text"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'text',
               $col = @$col,
               $colSpan = @$textColSpan,
               $halign = 'left',
@@ -357,8 +495,10 @@
               $color = @$textColor,
               $mouseOverText = @$mouseOverText,
             ]" />
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'dropdown',
               $id = 'Options_Helper_Dropdown_%s' . [@$id],
               $col = @$col + @$textColSpan,
               $colSpan = @$dropdownColSpan,
@@ -411,7 +551,7 @@
           <param name="handle" value="My_Handle_Cue" />
         </run_actions>
     -->
-    <library name="Add_Slider" purpose="run_actions" version="5">
+    <library name="Add_Slider" purpose="run_actions" version="6">
       <params>
         <param name="id" />
         <param name="text" default="''" />
@@ -441,13 +581,15 @@
             </do_elseif>
           </do_if>
           <do_if value="@$textColSpan == null">
-            <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]" />
+            <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row', $selectable = false]" />
           </do_if>
           <do_else>
-            <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" />
+            <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row']" />
           </do_else>
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_Text"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'text',
               $col = 1,
               $colSpan = if @$textColSpan != null then @$textColSpan else @$colSpan,
               $halign = 'left',
@@ -456,10 +598,12 @@
               $mouseOverText = @$mouseOverText,
             ]" />
           <do_if value="@$textColSpan == null">
-            <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" />
+            <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row']" />
           </do_if>
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_Slider"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'slidercell',
               $id = 'Options_Helper_Slider_%s' . [@$id],
               $col = if @$textColSpan != null then @$textColSpan + 1 else 1,
               $colSpan = @$colSpan,
@@ -512,7 +656,7 @@
           <param name="handle" value="My_Handle_Cue" />
         </run_actions>
     -->
-    <library name="Add_Button" purpose="run_actions" version="3">
+    <library name="Add_Button" purpose="run_actions" version="4">
       <params>
         <param name="id" />
         <param name="col" default="1" />
@@ -531,10 +675,12 @@
         <do_if value="@$id != null and $col? and $textColSpan? and @$text != null and $buttonColSpan? and @$buttonText != null">
           <set_value name="$valueId" exact="'$%s' . [@$id]" />
           <do_if value="@$col == 1">
-            <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" />
+            <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row']" />
           </do_if>
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_Text"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'text',
               $col = @$col,
               $colSpan = @$textColSpan,
               $halign = 'left',
@@ -542,8 +688,10 @@
               $color = @$textColor,
               $mouseOverText = @$mouseOverText,
             ]" />
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_Button"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'button',
               $id = 'Options_Helper_Button_%s' . [@$id],
               $col = @$col + @$textColSpan,
               $colSpan = @$buttonColSpan,
@@ -598,7 +746,7 @@
           <param name="handle" value="My_Handle_Cue" />
         </run_actions>
     -->
-    <library name="Add_EditBox" purpose="run_actions" version="3">
+    <library name="Add_EditBox" purpose="run_actions" version="4">
       <params>
         <param name="id" />
         <param name="col" default="1" />
@@ -617,10 +765,12 @@
         <do_if value="@$id != null and $col? and $textColSpan? and @$text != null and $boxColSpan? and @$data != null">
           <set_value name="$valueId" exact="'$%s' . [@$id]" />
           <do_if value="@$col == 1">
-            <signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" />
+            <signal_cue_instantly cue="md.Options_Helper.Add_Item" param="table[$command = 'Add_Row']" />
           </do_if>
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_Text"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'text',
               $col = @$col,
               $colSpan = @$textColSpan,
               $halign = 'left',
@@ -628,8 +778,10 @@
               $color = @$textColor,
               $mouseOverText = @$mouseOverText,
             ]" />
-          <signal_cue_instantly cue="md.Simple_Menu_API.Make_EditBox"
+          <signal_cue_instantly cue="md.Options_Helper.Add_Item"
             param="table[
+              $command = 'Make_Widget',
+              $type = 'editbox',
               $id = 'Options_Helper_EditBox_%s' . [@$id],
               $col = @$col + @$textColSpan,
               $colSpan = @$boxColSpan,

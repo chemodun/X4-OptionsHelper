@@ -1,13 +1,13 @@
 # Options Helper
 
-A library mod for **X4: Foundations** that provides reusable MD (Mission Director) script libraries for building `SirNukes Mod Support APIs` options menus.
+A library mod for **X4: Foundations** that provides reusable MD (Mission Director) script libraries for building the options pages of mods, shown under *Extension Options* in the game's menu.
 
 Instead of repeating the widget-construction boilerplate in every mod, declare your menu sections using the `Options_Helper` libraries and wire up a single handler cue per widget type.
 
 ## Requirements
 
 - **X4: Foundations** version 8.00 or newer
-- **SirNukes Mod Support APIs** version 1.95 or higher
+- **SirNukes Mod Support APIs** version 1.95 or higher *(optional)*: when it is installed, the pages are shown by its Simple Menu API, together with the pages of all mods that use that API directly. Without it Options Helper adds *Extension Options* to the game's menu and shows the pages itself.
 
 ## Installation
 
@@ -23,7 +23,12 @@ All libraries live in the `md.Options_Helper` namespace. Widget-building librari
 
 ### Menu cues
 
-These cues stand in for the `md.Simple_Menu_API` cues `Reloaded`, `Register_Options_Menu`, `Refresh_Menu` and `Add_Submenu_Link`, so a mod that only builds an options page references `md.Options_Helper` alone.
+These cues stand in for the `md.Simple_Menu_API` cues `Reloaded`, `Register_Options_Menu`, `Refresh_Menu` and `Add_Submenu_Link`, so a mod that only builds an options page references `md.Options_Helper` alone. Such a mod works with and without `SirNukes Mod Support APIs`, and does not need it as a dependency.
+
+Two rules for a page that has to work without `SirNukes Mod Support APIs`:
+
+- Use only `md.Options_Helper` on the page, no `md.Simple_Menu_API` cue.
+- Add everything to the page directly in the `$onOpen` cue (or in cues it signals with `signal_cue_instantly`). A row added later, after a `delay` or a `signal_cue`, is left out and named in the debug log.
 
 #### `Reloaded` - cue
 
@@ -35,7 +40,7 @@ Signalled on every game load and UI reload. Register the options menu in a cue t
 
 #### `Register` - cue
 
-Registers an options menu in the Extension Options list. Signal it each time `Reloaded` is signalled. The param table is passed on unchanged to `md.Simple_Menu_API.Register_Options_Menu`.
+Registers an options menu in the Extension Options list. Signal it each time `Reloaded` is signalled. The param is a table, the same as for `md.Simple_Menu_API.Register_Options_Menu`.
 
 - `$id` *(required)* - Unique string id of the menu
 - `$title` *(required)* - Text or text DB reference shown in the menu list and as the page title
@@ -63,7 +68,7 @@ Rebuilds the open options page: clears it and signals its `$onOpen` cue again. U
 
 #### `Add_Submenu_Link` - cue
 
-Adds a row that opens another registered options menu, normally one registered with `$private = 1`. The param table is passed on unchanged to `md.Simple_Menu_API.Add_Submenu_Link`.
+Adds a row that opens another registered options menu, normally one registered with `$private = 1`. The param is a table, the same as for `md.Simple_Menu_API.Add_Submenu_Link`.
 
 - `$text` *(required)* - Text or text DB reference shown in the row
 - `$id` *(required)* - Id of the menu to open, as registered
@@ -355,6 +360,38 @@ Reads `event.param.$echo.$valueId` and `event.param.$text`, writes the text into
 </cue>
 ```
 
+## Game Ready (Lua)
+
+`ui/game_ready.lua` runs Lua functions once the game world is loaded and MD scripts listen: after a game load, after the start of a new game and after `/reloadui`. Each function runs once per load. It replaces `Register_OnLoad_Init` of `SirNukes Mod Support APIs` for mods that do not use anything else from there.
+
+```lua
+GameReady.Register(function()
+  -- C.GetPlayerID() is valid here, blackboards can be read, MD receives ui events
+end, "my_mod")
+```
+
+The second parameter is the name shown in the debug log if the function fails.
+
+**With Options Helper as a dependency**: list the addon in your `ui.xml`, the global `GameReady` is there when your file runs.
+
+```xml
+<environment type="menus">
+  <dependency name="options_helper" />
+  <file name="ui/my_mod.lua" />
+</environment>
+```
+
+**Without Options Helper**: copy `game_ready.lua` unchanged into your mod and list it before your own files.
+
+```xml
+<environment type="menus">
+  <file name="ui/game_ready.lua" />
+  <file name="ui/my_mod.lua" />
+</environment>
+```
+
+Any number of mods can bring their own copy. All copies share one `GameReady`: the first one listens to the game, a newer version only replaces the functions, and every registered function still runs once.
+
 ## Complete Usage Example
 
 ```xml
@@ -438,9 +475,14 @@ Reads `event.param.$echo.$valueId` and `event.param.$text`, writes the text into
 ## Acknowledgements
 
 - [EGOSOFT](https://www.egosoft.com) - for the X series.
-- [SirNukes](https://next.nexusmods.com/profile/sirnukes?gameId=2659) - for the `Mod Support APIs` that power the UI hooks.
+- [SirNukes](https://next.nexusmods.com/profile/sirnukes?gameId=2659) - for the `Mod Support APIs`, which show the options pages when installed.
 
 ## Changelog
+
+### [1.50] - 2026-12-??
+
+- `SirNukes Mod Support APIs` is optional now. Without it Options Helper adds *Extension Options* to the game's menu and shows the options pages itself, with the same libraries, cues and handler fields.
+- `GameReady`: new Lua function to run code once the game is loaded, in its own file `ui/game_ready.lua` that other mods can bring along.
 
 ### [1.40] - 2026-11-22
 

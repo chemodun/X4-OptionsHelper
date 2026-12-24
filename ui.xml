@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon name="options_helper" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../ui/core/addon.xsd">
+  <environment type="menus">
+    <dependency name="ego_detailmonitorHelper" />
+    <dependency name="ego_gameoptions" />
+    <file name="ui/game_ready.lua" />
+    <file name="ui/options_helper.lua" />
+  </environment>
+</addon>
