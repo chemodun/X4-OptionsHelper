@@ -11,7 +11,6 @@ ffi.cdef [[
 local SCREEN = "Options_Helper"
 local LIST_ID = "options_helper_list"
 local BLACKBOARD = "$OptionsHelperPage"
-local TEXT_PAGE = 1972092458
 
 -- the options menu's own values (gameoptions.lua, config)
 local config = {
@@ -36,7 +35,7 @@ local config = {
 
 local optionsMenu = nil
 local pages = {}
-local listed = false
+local listTitle = nil
 local selected = nil
 
 -- MD booleans arrive as 0 and 1
@@ -305,8 +304,8 @@ local function hookOptionsMenu()
   local submenuHandler = optionsMenu.submenuHandler
 
   optionsMenu.displayOption = function(ftable, option, numCols)
-    if listed and option.id == "settings" and optionsMenu.currentOption == "main" and not optionsMenu.isStartmenu then
-      displayOption(ftable, { id = LIST_ID, name = ReadText(TEXT_PAGE, 100), submenu = LIST_ID })
+    if listTitle and option.id == "settings" and optionsMenu.currentOption == "main" and not optionsMenu.isStartmenu then
+      displayOption(ftable, { id = LIST_ID, name = listTitle, submenu = LIST_ID })
     end
     return displayOption(ftable, option, numCols)
   end
@@ -329,7 +328,7 @@ local function onRegistered(_, id)
 end
 
 RegisterEvent("OptionsHelper.Registered", onRegistered)
-RegisterEvent("OptionsHelper.Listed", function() listed = true end)
+RegisterEvent("OptionsHelper.Listed", function(_, title) listTitle = title end)
 RegisterEvent("OptionsHelper.Page", onPage)
 RegisterEvent("OptionsHelper.Refresh", onRefresh)
 RegisterEvent("OptionsHelper.Relay", function() AddUITriggeredEvent(SCREEN, "relayed") end)

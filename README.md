@@ -7,7 +7,7 @@ Instead of repeating the widget-construction boilerplate in every mod, declare y
 ## Requirements
 
 - **X4: Foundations** version 8.00 or newer
-- **SirNukes Mod Support APIs** version 1.95 or higher *(optional)*: when it is installed, the pages are shown by its Simple Menu API, together with the pages of all mods that use that API directly. Without it Options Helper adds *Extension Options* to the game's menu and shows the pages itself.
+- **SirNukes Mod Support APIs** version 1.95 or higher *(optional)*: when it is installed, the pages are shown by its Simple Menu API, together with the pages of all mods that use that API directly. Without it Options Helper adds *Extension Options* to the game's menu and shows the pages itself. The menu keeps the title players know from SirNukes' menu. Where a translated title exists that differs from it, the menu also has an *Options Helper* page with the setting *Translate the menu title*; in English, German and Japanese there is no such page.
 
 ## Installation
 
@@ -481,7 +481,7 @@ Any number of mods can bring their own copy. All copies share one `GameReady`: t
 
 ### [1.50] - 2026-12-??
 
-- `SirNukes Mod Support APIs` is optional now. Without it Options Helper adds *Extension Options* to the game's menu and shows the options pages itself, with the same libraries, cues and handler fields.
+- `SirNukes Mod Support APIs` is optional now. Without it Options Helper adds *Extension Options* to the game's menu and shows the options pages itself, with the same libraries, cues and handler fields. In languages where SirNukes' title of that menu stays English, a setting on the new *Options Helper* page shows a translated one.
 - `GameReady`: new Lua function to run code once the game is loaded, in its own file `ui/game_ready.lua` that other mods can bring along.
 
 ### [1.40] - 2026-11-22

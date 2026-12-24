@@ -20,7 +20,10 @@
 <mdscript name="Options_Helper" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
   <cues>
 
-    <!-- $pages: registered pages by '$' + id; $build: items of the page being built; $items, $serial: the page on screen -->
+    <!--
+      $pages: registered pages by '$' + id; $build: items of the page being built; $items, $serial: the page on screen
+      $title: title of the page list, set by Set_Title
+    -->
     <cue name="Globals">
       <actions>
         <set_value name="$pages" exact="table[]" />
@@ -36,7 +39,60 @@
       </conditions>
       <actions>
         <set_value name="md.Options_Helper.Globals.$pages" exact="table[]" />
+        <do_if value="not player.entity.$OptionsHelperConfig?">
+          <set_value name="player.entity.$OptionsHelperConfig" exact="table[$translateTitle = false]" />
+        </do_if>
+        <include_actions ref="md.Options_Helper.Set_Title" />
         <signal_cue_instantly cue="Reloaded" />
+      </actions>
+    </cue>
+
+    <!-- Text 100 is the title as SirNukes Mod Support APIs shows it, which the texts of the mods use; 101 is its translation -->
+    <library name="Set_Title" purpose="include_actions">
+      <actions>
+        <set_value name="md.Options_Helper.Globals.$title"
+          exact="if @player.entity.$OptionsHelperConfig.$translateTitle then {1972092458, 101} else {1972092458, 100}" />
+      </actions>
+    </library>
+
+    <!-- The own page holds the title setting only, so it is left out where both titles are the same -->
+    <cue name="Register_Own_Page" instantiate="true">
+      <conditions>
+        <event_cue_signalled cue="Reloaded" />
+        <check_value value="@md.Simple_Menu_API.Send_Command == null" />
+        <check_value value="{1972092458, 100} != {1972092458, 101}" />
+      </conditions>
+      <actions>
+        <signal_cue_instantly cue="Register"
+          param="table[$id = 'options_helper_options', $columns = 12, $title = {1972092458, 1}, $onOpen = Own_Page]" />
+      </actions>
+    </cue>
+
+    <cue name="Own_Page" instantiate="true">
+      <conditions>
+        <event_cue_signalled />
+      </conditions>
+      <actions>
+        <run_actions ref="md.Options_Helper.Add_Checkbox">
+          <param name="id" value="'translateTitle'" />
+          <param name="textColSpan" value="11" />
+          <param name="text" value="{1972092458, 90100}" />
+          <param name="data" value="player.entity.$OptionsHelperConfig" />
+          <param name="handle" value="On_Translate_Title" />
+          <param name="mouseOverText" value="{1972092458, 90101}.[{1972092458, 101}, {1972092458, 100}]" />
+        </run_actions>
+      </actions>
+    </cue>
+
+    <cue name="On_Translate_Title" instantiate="true">
+      <conditions>
+        <event_cue_signalled />
+      </conditions>
+      <actions>
+        <set_value name="$resultTable" exact="player.entity.$OptionsHelperConfig" />
+        <include_actions ref="md.Options_Helper.Process_Checkbox_Changed" />
+        <include_actions ref="md.Options_Helper.Set_Title" />
+        <raise_lua_event name="'OptionsHelper.Listed'" param="md.Options_Helper.Globals.$title" />
       </actions>
     </cue>
 
@@ -101,8 +157,9 @@
         <do_elseif value="@event.param.$id != null and @event.param.$onOpen != null">
           <set_value name="md.Options_Helper.Globals.$pages.{'$' + event.param.$id}" exact="event.param.clone" />
           <raise_lua_event name="'OptionsHelper.Registered'" param="event.param.$id" />
-          <do_if value="not @event.param.$private">
-            <raise_lua_event name="'OptionsHelper.Listed'" />
+          <!-- Listed shows the menu row; the own page alone does not need it -->
+          <do_if value="not @event.param.$private and event.param.$id != 'options_helper_options'">
+            <raise_lua_event name="'OptionsHelper.Listed'" param="md.Options_Helper.Globals.$title" />
           </do_if>
         </do_elseif>
       </actions>
@@ -178,7 +235,7 @@
       <actions>
         <set_value name="$build" exact="[]" />
         <do_if value="event.param3 == 'options_helper_list'">
-          <set_value name="$page" exact="table[$title = {1972092458, 100}, $columns = 2]" />
+          <set_value name="$page" exact="table[$title = md.Options_Helper.Globals.$title, $columns = 2]" />
           <do_for_each name="$key" valuename="$entry" in="md.Options_Helper.Globals.$pages">
             <do_if value="not @$entry.$private and (not $entry.$enabled? or $entry.$enabled)">
               <append_to_list name="$build" exact="table[$command = 'Add_Submenu_Link', $id = $entry.$id, $text = @$entry.$title]" />
