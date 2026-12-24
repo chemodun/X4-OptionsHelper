@@ -7,7 +7,7 @@ Instead of repeating the widget-construction boilerplate in every mod, declare y
 [size=3][u][b]Requirements[/b][/u][/size]
 [list]
 [*] [b]X4: Foundations[/b] version 8.00 or newer
-[*] [b]SirNukes Mod Support APIs[/b] version 1.95 or higher [i](optional)[/i]: when it is installed, the pages are shown by its Simple Menu API, together with the pages of all mods that use that API directly. Without it Options Helper adds [i]Extension Options[/i] to the game's menu and shows the pages itself.
+[*] [b]SirNukes Mod Support APIs[/b] version 1.95 or higher [i](optional)[/i]: when it is installed, the pages are shown by its Simple Menu API, together with the pages of all mods that use that API directly. Without it Options Helper adds [i]Extension Options[/i] to the game's menu and shows the pages itself. The menu keeps the title players know from SirNukes' menu. Where a translated title exists that differs from it, the menu also has an [i]Options Helper[/i] page with the setting [i]Translate the menu title[/i]; in English, German and Japanese there is no such page.
 [/list]
 [size=3][u][b]Installation[/b][/u][/size]
 
@@ -481,7 +481,7 @@ Any number of mods can bring their own copy. All copies share one [b]GameReady[/
 
 [size=3][u][i][1.50] - 2026-12-??[/i][/u][/size]
 [list]
-[*] [b]SirNukes Mod Support APIs[/b] is optional now. Without it Options Helper adds [i]Extension Options[/i] to the game's menu and shows the options pages itself, with the same libraries, cues and handler fields.
+[*] [b]SirNukes Mod Support APIs[/b] is optional now. Without it Options Helper adds [i]Extension Options[/i] to the game's menu and shows the options pages itself, with the same libraries, cues and handler fields. In languages where SirNukes' title of that menu stays English, a setting on the new [i]Options Helper[/i] page shows a translated one.
 [*] [b]GameReady[/b]: new Lua function to run code once the game is loaded, in its own file [b]ui/game_ready.lua[/b] that other mods can bring along.
 [/list]
 [size=3][u][i][1.40] - 2026-11-22[/i][/u][/size]
